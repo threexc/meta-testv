@@ -1,0 +1,54 @@
+#!/bin/sh
+# shellcheck disable=SC2086 # $in/$out are option lists, split on purpose
+# Time FFmpeg decodes, encodes and scaling with ffmpeg -benchmark, all
+# single-threaded so results compare code generation rather than core counts.
+#
+# Usage: ffmpeg-bench [-n RUNS] [BENCHMARK...]   (default: 3 runs of each)
+#        ffmpeg-bench -l                          (list benchmarks)
+# Prints "bench <name> <utime> <rtime>" (seconds) for every run; on a failed
+# run, the tail of ffmpeg's log goes to stderr and it exits 1.
+set -e
+
+SAMPLES=/usr/share/ffmpeg-bench
+# Synthetic sources: lavfi generates the input, so these include its cost.
+TESTSRC="-f lavfi -i testsrc2=size=1280x720:rate=25:duration=4"
+
+# name|input options|output options
+list() {
+	cat <<EOT
+decode-h264|-i $SAMPLES/h264-1440x1080.h264|
+decode-hevc|-i $SAMPLES/hevc-1920x1080.hevc|
+decode-vp9|-i $SAMPLES/vp9-852x480.webm|
+encode-mpeg4|$TESTSRC|-c:v mpeg4
+encode-ffv1|$TESTSRC|-c:v ffv1
+scale-bicubic|$TESTSRC|-vf scale=1920x1080:flags=bicubic
+encode-flac|-f lavfi -i sine=frequency=440:duration=120|-c:a flac
+EOT
+}
+
+runs=3
+case "$1" in
+-l) list | cut -d'|' -f1; exit 0 ;;
+-n) runs=$2; shift 2 ;;
+esac
+
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+
+list | while IFS='|' read -r name in out; do
+	if [ $# -gt 0 ]; then
+		case " $* " in *" $name "*) ;; *) continue ;; esac
+	fi
+	i=0
+	while [ "$i" -lt "$runs" ]; do
+		# -threads is per input/output, so it goes on both sides.
+		if ! ffmpeg -nostdin -hide_banner -nostats -benchmark -threads 1 $in \
+			-threads 1 -filter_threads 1 $out -f null - >"$log" 2>&1 </dev/null; then
+			echo "ffmpeg-bench: $name failed:" >&2
+			tail -20 "$log" >&2
+			exit 1
+		fi
+		sed -n "s/^bench: utime=\([0-9.]*\)s stime=[0-9.]*s rtime=\([0-9.]*\)s.*/bench $name \1 \2/p" "$log"
+		i=$((i + 1))
+	done
+done

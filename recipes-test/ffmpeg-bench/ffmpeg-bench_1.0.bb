@@ -1,12 +1,16 @@
-SUMMARY = "Video samples for benchmarking FFmpeg's decoders"
-DESCRIPTION = "A few H.264, HEVC and VP9 streams from the FFmpeg FATE suite \
-(https://fate-suite.ffmpeg.org), for timing FFmpeg's decoders on a target."
-LICENSE = "LicenseRef-FATE-samples"
+SUMMARY = "FFmpeg benchmark script and video samples"
+DESCRIPTION = "ffmpeg-bench times FFmpeg decodes, encodes and scaling with \
+ffmpeg -benchmark, single-threaded, using a few H.264, HEVC and VP9 streams \
+from the FFmpeg FATE suite (https://fate-suite.ffmpeg.org) and lavfi's \
+generated sources. Used by the ffmpeg_bench testimage case."
+LICENSE = "MIT AND LicenseRef-FATE-samples"
 NO_GENERIC_LICENSE[FATE-samples] = "FATE-SAMPLES"
-LIC_FILES_CHKSUM = "file://FATE-SAMPLES;md5=e51b926b3d9a36324bfe1f144616c15d"
+LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302 \
+                    file://FATE-SAMPLES;md5=e51b926b3d9a36324bfe1f144616c15d"
 
 FATE_URI = "https://fate-suite.ffmpeg.org"
 SRC_URI = " \
+    file://ffmpeg-bench \
     file://FATE-SAMPLES \
     ${FATE_URI}/h264/bbc2.sample.h264;name=h264 \
     ${FATE_URI}/hevc-conformance/DELTAQP_A_BRCM_4.bit;name=hevc \
@@ -21,10 +25,12 @@ S = "${UNPACKDIR}"
 inherit allarch
 
 do_install() {
+	install -D -m 0755 ${S}/ffmpeg-bench ${D}${bindir}/ffmpeg-bench
 	install -d ${D}${datadir}/ffmpeg-bench
 	install -m 0644 ${S}/bbc2.sample.h264 ${D}${datadir}/ffmpeg-bench/h264-1440x1080.h264
 	install -m 0644 ${S}/DELTAQP_A_BRCM_4.bit ${D}${datadir}/ffmpeg-bench/hevc-1920x1080.hevc
 	install -m 0644 ${S}/vp90-2-15-segkey_adpq.webm ${D}${datadir}/ffmpeg-bench/vp9-852x480.webm
 }
 
-FILES:${PN} = "${datadir}/ffmpeg-bench"
+FILES:${PN} = "${bindir}/ffmpeg-bench ${datadir}/ffmpeg-bench"
+RDEPENDS:${PN} = "ffmpeg"
