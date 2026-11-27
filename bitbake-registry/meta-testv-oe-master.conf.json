@@ -129,6 +129,10 @@
                                 "description": "OrangePi RV2"
                             },
                             {
+                                "name": "machine/qemuriscv64",
+                                "description": "QEMU RISC-V 64-bit (oe-core)"
+                            },
+                            {
                                 "name": "machine/visionfive2",
                                 "description": "StarFive VisionFive 2"
                             }
