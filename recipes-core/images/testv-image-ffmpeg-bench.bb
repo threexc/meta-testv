@@ -10,3 +10,7 @@ IMAGE_INSTALL += "ffmpeg-bench"
 
 # For testimage's ssh-based tests (ffmpeg_bench).
 IMAGE_FEATURES += "ssh-server-dropbear"
+
+# qemu machines only build ext4.zst; the ffmpeg-bench workflow boots the raw
+# ext4 under the k3-pico-itx-8gb's qemu (boardgarden's qemu-guest.yaml).
+IMAGE_FSTYPES += "ext4"
