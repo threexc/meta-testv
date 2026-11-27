@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+#
+# SPDX-License-Identifier: MIT
+#
+"""Compare FFmpeg benchmark results across builds as a markdown table.
+
+Takes any mix of:
+  - testimage's testresults.json (e.g. tmp/log/oeqa/testresults.json), with
+    the ffmpeg_bench case's "ffmpegbench" results from each run in it
+  - bench.json files with the same {"label", "tune_features", "benchmarks"}
+    data (as boardgarden's test_ffmpeg_bench.py writes them)
+
+Each build is labelled with its DEFAULTTUNE, plus "-noasm" when built with
+--disable-asm; the last result for a label wins. Speed-ups are relative to
+riscv64gc (or the first label) with the same suffix.
+"""
+
+import json
+import sys
+
+
+def load(paths):
+    builds = {}
+    for path in paths:
+        with open(path) as f:
+            data = json.load(f)
+        if "benchmarks" in data:
+            builds[data["label"]] = data
+            continue
+        # testresults.json: {result_id: {"configuration", "result"}}, and
+        # result_ids sort by date.
+        for _, run in sorted(data.items()):
+            if bench := run.get("result", {}).get("ffmpegbench"):
+                builds[bench["label"]] = bench
+    return builds
+
+
+def report(builds):
+    labels = sorted(builds, key=lambda label: (label.endswith("-noasm"), label))
+    names = list(dict.fromkeys(n for b in builds.values() for n in b["benchmarks"]))
+    lines = [
+        "Median user time in seconds; speed-up relative to riscv64gc (or the "
+        "first build) with the same asm setting in brackets.",
+        "",
+        "| benchmark | " + " | ".join(labels) + " |",
+        "|" + "---|" * (len(labels) + 1),
+    ]
+    for name in names:
+        row = [name]
+        for label in labels:
+            suffix = "-noasm" if label.endswith("-noasm") else ""
+            same = [x for x in labels if x.endswith("-noasm") == bool(suffix)]
+            base = "riscv64gc" + suffix if "riscv64gc" + suffix in same else same[0]
+            cur = builds[label]["benchmarks"].get(name)
+            ref = builds[base]["benchmarks"].get(name)
+            if not cur:
+                row.append("-")
+            elif ref and label != base:
+                row.append(f"{cur['utime']:.2f} ({ref['utime'] / cur['utime']:.2f}x)")
+            else:
+                row.append(f"{cur['utime']:.2f}")
+        lines.append("| " + " | ".join(row) + " |")
+    lines += ["", "| build | TUNE_FEATURES |", "|---|---|"]
+    lines += [f"| {label} | `{builds[label].get('tune_features')}` |" for label in labels]
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        sys.exit(f"usage: {sys.argv[0]} testresults.json|bench.json...")
+    builds = load(sys.argv[1:])
+    if not builds:
+        sys.exit("no ffmpeg-bench results found")
+    print(report(builds))
