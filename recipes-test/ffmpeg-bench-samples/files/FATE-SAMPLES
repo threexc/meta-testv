@@ -1,0 +1,5 @@
+The files installed by this recipe come from the FFmpeg FATE suite
+(https://fate-suite.ffmpeg.org), which has no single license: its samples come
+from codec conformance suites and from files attached to bug reports. They are
+included here for testing only and must not be redistributed for any other
+purpose.
