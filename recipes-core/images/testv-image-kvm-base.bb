@@ -5,5 +5,5 @@ KVM passthrough testing such as QEMU."
 
 IMAGE_INSTALL:append = " qemu"
 
-# Add 2GB of extra disk spaces for holding ptest images
-IMAGE_ROOTFS_EXTRA_SPACE = "2097152"
+# Add 5G of extra disk spaces for holding ptest images
+IMAGE_ROOTFS_EXTRA_SPACE = "5242880"
